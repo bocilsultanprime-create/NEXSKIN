@@ -6,33 +6,73 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build NEXSKIN APK
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Download source code
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      # 2. Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
+      # 3. Setup Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
+      # 4. Setup Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: '8.9'
 
-      - name: Build NEXSKIN APK
+      # 5. Check project
+      - name: Check Project Files
+        run: |
+          echo "Checking NEXSKIN project..."
+
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/nexskin/app/MainActivity.kt
+
+          echo "Project files OK!"
+
+      # 6. Build Debug APK
+      - name: Build Debug APK
         run: gradle assembleDebug
 
-      - name: Upload APK
+      # 7. Verify APK
+      - name: Verify APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "APK not found!"
+            exit 1
+          fi
+
+          echo "APK successfully generated!"
+          ls -lh "$APK"
+
+      # 8. Upload APK
+      - name: Upload NEXSKIN APK
         uses: actions/upload-artifact@v4
         with:
           name: NEXSKIN-DEBUG
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
